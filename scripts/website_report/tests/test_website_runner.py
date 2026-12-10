@@ -151,3 +151,39 @@ def test_test_email_sends_one_tagged_copy(cfg, monkeypatch, tmp_path):
     assert len(sent.sent) == 1 and sent.sent[0]["recipients"] == ["a@example-firm.test"]
     assert sent.sent[0]["subject"].startswith("[Test] Example Firm website: weekly website report, 12/04/2026 - 12/10/2026")
     assert (tmp_path / "state.json").exists()
+
+
+def test_one_page_written_two_ways_keeps_one_name():
+    from website_report.labels import page_names
+
+    names = page_names(["https://site.test/", "/", "/index.html", "https://site.test/about", "/about"], site_url="https://site.test")
+    assert names["https://site.test/"] == names["/"] == names["/index.html"] == "Home"
+    assert names["/about"] == names["https://site.test/about"] == "About"
+
+
+def test_sample_email_shows_every_section_with_changes(cfg, tmp_path):
+    from website_report import sample
+    from website_report.report import build_report
+    from website_report.store import LocalStore
+
+    end = date(2026, 12, 10)
+    st = LocalStore(str(tmp_path))
+    sample.fill(st, "https://www.example-firm.test", end)
+    report = build_report(cfg, store=st, end=end, changes=sample.sample_changes(end))
+    html = report["html"]
+    assert report["days"] == 7 and "compared with 11/27/2026 - 12/03/2026" in html
+    for section in ("Where visitors came from", "Most viewed pages", "First page people landed on", "Did our website changes work?",
+                    "Site health", "AI assistants"):
+        assert section in html
+    assert "Home (/)" not in html and "no data" not in html
+
+
+def test_sample_email_never_calls_clarity_or_storage(cfg, monkeypatch):
+    sent = FakeMailer()
+    monkeypatch.setattr(cli, "GraphMailer", lambda *a, **k: sent)
+    monkeypatch.setattr(cli, "EntraTokens", lambda *a, **k: object())
+    monkeypatch.setattr(cli, "BlobStore", lambda *a, **k: pytest.fail("sample must not touch real storage"))
+    monkeypatch.setattr("website_report.report.ClarityClient", lambda: pytest.fail("sample must not call Clarity"))
+    assert cli.main(["sample-email", "--to", "a@example-firm.test"]) == 0
+    assert sent.sent[0]["subject"].startswith("[Sample - made-up numbers] ") and sent.sent[0]["recipients"] == ["a@example-firm.test"]
+    assert cli.main(["sample-email", "--to", "x@gmail.com"]) == 1

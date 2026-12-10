@@ -80,7 +80,7 @@ def page_names(urls: Iterable[str], titles: Sequence[Mapping[str, object]] = (),
         path = (parsed.path or "/").rstrip("/") or "/"
         if path in configured:
             out[url] = configured[path]
-        elif path in ("/", "/home"):
+        elif path in ("/", "/home", "/index.html", "/index.htm", "/index"):
             out[url] = "Home"
         else:
             pending.append((url, path, _words(path.replace("/", " ").replace("-", " ").replace("_", " "))))
@@ -95,12 +95,16 @@ def page_names(urls: Iterable[str], titles: Sequence[Mapping[str, object]] = (),
         if url not in out:
             last = path.rsplit("/", 1)[-1]
             out[url] = re.sub(r"[-_]+", " ", re.sub(r"\.[a-z]+$", "", last)).strip().title() or path
-    # two addresses with one name: show the address too
-    seen: Dict[str, int] = {}
-    for name in out.values():
-        seen[name] = seen.get(name, 0) + 1
+    # two different pages with one name: show the address too ("https://site/about" and "/about" are one page)
+    def _path(u: str) -> str:
+        path = (urlparse(str(u)).path or "/").rstrip("/") or "/"
+        return "/" if path in ("/home", "/index.html", "/index.htm", "/index") else path
+
+    seen: Dict[str, set] = {}
+    for url, name in out.items():
+        seen.setdefault(name, set()).add(_path(url))
     for url, name in list(out.items()):
-        if seen[name] > 1:
+        if len(seen[name]) > 1:
             out[url] = f"{name} ({(urlparse(str(url)).path or '/')})"
     return out
 
