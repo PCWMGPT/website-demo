@@ -21,7 +21,7 @@ on:
         options: [sample-email, test-email, collect, send-now]
         default: sample-email
       to:
-        description: "sample-email / test-email: who gets the copy (must be an @pointercreek.com address)"
+        description: "sample-email / test-email: who gets the copy (@pointercreek.com). Leave blank = the first weekly recipient"
         required: false
 
 permissions:

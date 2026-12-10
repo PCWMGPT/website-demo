@@ -62,6 +62,8 @@ def main(argv=None) -> int:
         print(f"wrote {args.out}: {report['subject']}")
         return 0
 
+    if args.command in ("sample-email", "test-email") and not args.to.strip() and cfg.recipients:
+        args.to = cfg.recipients[0]   # no address typed: the first weekly recipient (kept in a secret, not in this public repo)
     tokens = EntraTokens(cfg.tenant_id, cfg.client_id) if cfg.azure_configured else None
     if args.command == "sample-email":
         from website_report import sample

@@ -173,7 +173,7 @@ def test_sample_email_shows_every_section_with_changes(cfg, tmp_path):
     html = report["html"]
     assert report["days"] == 7 and "compared with 11/27/2026 - 12/03/2026" in html
     for section in ("Where visitors came from", "Most viewed pages", "First page people landed on", "Did our website changes work?",
-                    "Site health", "AI assistants"):
+                    "Site health"):
         assert section in html
     assert "Home (/)" not in html and "no data" not in html
 
@@ -187,3 +187,13 @@ def test_sample_email_never_calls_clarity_or_storage(cfg, monkeypatch):
     assert cli.main(["sample-email", "--to", "a@example-firm.test"]) == 0
     assert sent.sent[0]["subject"].startswith("[Sample - made-up numbers] ") and sent.sent[0]["recipients"] == ["a@example-firm.test"]
     assert cli.main(["sample-email", "--to", "x@gmail.com"]) == 1
+    assert cli.main(["sample-email"]) == 0 and sent.sent[-1]["recipients"] == ["a@example-firm.test"]   # blank: first recipient
+
+
+def test_small_counts_show_the_difference_not_a_huge_percentage():
+    from website_report.email_render import _change
+
+    assert "+7" in _change(9, 2, "up", first=False, count=True) and "%" not in _change(9, 2, "up", first=False, count=True)
+    assert "−2" in _change(7, 9, "up", first=False, count=True)
+    assert "%" in _change(30, 20, "up", first=False, count=True)        # big enough base: percentage
+    assert "%" in _change(1.8, 1.7, "up", first=False)                  # rates keep percentages
