@@ -56,9 +56,10 @@ To see whether a change helped, add it to [`site_changes.json`](site_changes.jso
 
 ## Run by hand
 
-`Actions → Weekly website report → Run workflow` offers three actions:
+`Actions → Weekly website report → Run workflow` offers four actions:
 
-- `test-email`: one tagged copy to one address;
+- `sample-email`: the layout with made-up numbers, to one address (no Clarity call; nothing saved);
+- `test-email`: one tagged copy of this week's real report to one address;
 - `collect`: save today's numbers now;
 - `send-now`: send this week's email to everyone now.
 

@@ -18,10 +18,10 @@ on:
       action:
         description: "What to do"
         type: choice
-        options: [test-email, collect, send-now]
-        default: test-email
+        options: [sample-email, test-email, collect, send-now]
+        default: sample-email
       to:
-        description: "test-email: who gets the test copy (must be an @pointercreek.com address)"
+        description: "sample-email / test-email: who gets the copy (@pointercreek.com). Leave blank = the first weekly recipient"
         required: false
 
 permissions:
@@ -63,6 +63,7 @@ jobs:
           TEST_TO: ${{ inputs.to }}
         run: |
           case "$ACTION" in
+            sample-email) python -m website_report sample-email --to "$TEST_TO" ;;
             test-email) python -m website_report test-email --to "$TEST_TO" ;;
             send-now)   python -m website_report send ;;
             collect)    python -m website_report collect ;;

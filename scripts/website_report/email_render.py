@@ -32,10 +32,22 @@ def _date(iso: str) -> str:
     return f"{d:%m/%d/%Y}"
 
 
-def _change(cur: Optional[float], prev: Optional[float], better: Optional[str], *, first: bool, small: bool = False) -> str:
+SMALL_BASE = 10   # under this many last week, a percentage exaggerates (2 -> 9 is "+350%"): show the difference instead
+
+
+def _change(cur: Optional[float], prev: Optional[float], better: Optional[str], *, first: bool, small: bool = False,
+            count: bool = False) -> str:
     size = "12px" if small else "13px"
     if first:
         return "" if small else f'<span style="color:{MUTED};font-size:{size};">first week</span>'
+    if count and cur is not None and prev is not None and 0 < prev < SMALL_BASE:
+        diff = cur - prev
+        if abs(diff) < 0.05:
+            return f'<span style="color:{MUTED};font-size:{size};">no change</span>'
+        up = diff > 0
+        color = MUTED if better is None else (GREEN if up == (better == "up") else RED)
+        text = f"{abs(diff):.0f}" if abs(diff - round(diff)) < 0.05 else f"{abs(diff):.1f}"
+        return f'<span style="color:{color};font-size:{size};font-weight:600;">{"▲ +" if up else "▼ −"}{text}</span>'
     pct = pct_change(cur, prev)
     if pct is None:
         if cur and not prev:
@@ -110,7 +122,7 @@ def _kpis(current, previous, first: bool) -> str:
             f'style="background:{CARD};border:1px solid {LINE};border-radius:10px;"><tr><td style="padding:14px 14px 12px 14px;">'
             f'<div style="font-size:11px;letter-spacing:.3px;text-transform:uppercase;color:{MUTED};height:28px;">{escape(m["label"])}</div>'
             f'<div style="font-size:26px;font-weight:700;color:{INK};margin:4px 0 2px 0;">{escape(fmt(cur, m["kind"]))}</div>'
-            f'<div>{_change(cur, prev, m["better"], first=first)}</div>'
+            f'<div>{_change(cur, prev, m["better"], first=first, count=m["kind"] == "count")}</div>'
             f'<div style="font-size:11px;color:{MUTED};margin-top:2px;">{"" if first else "last week " + escape(fmt(prev, m["kind"]))}</div>'
             f'</td></tr></table></td>')
     for i in range(0, len(cells), 4):
@@ -144,7 +156,7 @@ def _channels(current, previous, first: bool, images: Dict[str, bytes]) -> str:
         share = c["sessions"] / total * 100 if total else 0
         rows += (f'<tr><td width="38" valign="middle" style="padding:7px 0;">{_badge(initials, color)}</td>'
                  f'<td valign="middle" style="padding:7px 8px 7px 0;"><div style="font-size:13px;font-weight:600;color:{INK};">{escape(name)}</div>'
-                 f'<div>{_change(c["sessions"], before.get(c["name"]), "up", first=first, small=True)}</div></td>'
+                 f'<div>{_change(c["sessions"], before.get(c["name"]), "up", first=first, small=True, count=True)}</div></td>'
                  f'<td width="38%" valign="middle" style="padding:7px 10px 7px 0;">{_bar(share, color)}</td>'
                  f'<td width="70" align="right" valign="middle" style="padding:7px 0;"><div style="font-size:13px;font-weight:600;color:{INK};">{share:.1f}%</div>'
                  f'<div style="font-size:11px;color:{MUTED};">{c["sessions"]:,} visits</div></td></tr>')
@@ -170,7 +182,7 @@ def _top_pages(pages, names, first: bool, site_url: str = "") -> str:
                  + (f' {_pill("new", ACCENT)}' if p.get("new") else "") + '</td>'
                  f'<td width="34%" valign="middle" style="padding:7px 10px 7px 0;">{_bar(p["count"] / top * 100, ACCENT)}</td>'
                  f'<td width="54" align="right" style="padding:7px 8px 7px 0;font-size:13px;font-weight:600;color:{INK};">{p["count"]:,}</td>'
-                 f'<td width="70" align="right" style="padding:7px 0;">{_change(p["count"], p.get("previous"), "up", first=first, small=True)}</td></tr>')
+                 f'<td width="70" align="right" style="padding:7px 0;">{_change(p["count"], p.get("previous"), "up", first=first, small=True, count=True)}</td></tr>')
     return _section("Most viewed pages", f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>')
 
 
@@ -247,7 +259,7 @@ def _impacts(impacts, names) -> str:
                     continue
                 unit = " a day" if r.get("basis") == "per_day" else ""
                 body += (f'<div style="font-size:13px;padding:2px 0;color:{INK};">{escape(r["label"])}: {escape(fmt(r["previous"], r["kind"]))}{unit} → '
-                         f'<strong>{escape(fmt(r["current"], r["kind"]))}{unit}</strong> &nbsp;{_change(r["current"], r["previous"], METRIC_BY_KEY[r["key"]]["better"], first=False, small=True)}</div>')
+                         f'<strong>{escape(fmt(r["current"], r["kind"]))}{unit}</strong> &nbsp;{_change(r["current"], r["previous"], METRIC_BY_KEY[r["key"]]["better"], first=False, small=True, count=r["kind"] == "count")}</div>')
     return _section("Did our website changes work?", body, "Per day, before vs after")
 
 
