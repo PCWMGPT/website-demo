@@ -1,0 +1,70 @@
+name: Weekly website report
+
+# Saves the website's Microsoft Clarity numbers every evening and emails the weekly report on Sunday night
+# (from the Client Services mailbox). Code: scripts/website_report/. Setup: scripts/website_report/README.md.
+#
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   CLARITY_API_TOKEN, REPORT_RECIPIENTS, REPORT_TENANT_ID, REPORT_CLIENT_ID, REPORT_STORAGE_ACCOUNT
+# No Microsoft password is stored: Azure trusts this workflow on the main branch (GitHub OIDC).
+# The Actions log is public: the script prints only what it did, never numbers or email addresses.
+
+on:
+  schedule:
+    - cron: "37 23 * * *"   # every evening ~6:37 PM Eastern (7:37 PM in summer): save today's numbers
+    - cron: "7 1 * * 1"     # Sunday ~8:07 PM Eastern (9:07 PM in summer): weekly email
+    - cron: "7 3 * * 1"     # Sunday ~10 PM Eastern: backup, sends only if the first run did not
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        type: choice
+        options: [test-email, collect, send-now]
+        default: test-email
+      to:
+        description: "test-email: who gets the test copy (must be an @pointercreek.com address)"
+        required: false
+
+permissions:
+  contents: read
+  id-token: write   # lets the run sign in to Azure without a stored password
+
+concurrency:
+  group: website-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.repository == 'PCWMGPT/website-demo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet -r scripts/website_report/requirements.txt
+
+      - name: Run
+        working-directory: scripts
+        env:
+          CLARITY_API_TOKEN: ${{ secrets.CLARITY_API_TOKEN }}
+          REPORT_RECIPIENTS: ${{ secrets.REPORT_RECIPIENTS }}
+          REPORT_TENANT_ID: ${{ secrets.REPORT_TENANT_ID }}
+          REPORT_CLIENT_ID: ${{ secrets.REPORT_CLIENT_ID }}
+          REPORT_STORAGE_ACCOUNT: ${{ secrets.REPORT_STORAGE_ACCOUNT }}
+          REPORT_SENDER: clientservices@pointercreek.com
+          SITE_NAME: Pointer Creek Wealth Management
+          SITE_URL: https://www.pointercreek.com
+          CLARITY_PROJECT_ID: yrjgtakdbp
+          ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'tick' }}
+          TEST_TO: ${{ inputs.to }}
+        run: |
+          case "$ACTION" in
+            test-email) python -m website_report test-email --to "$TEST_TO" ;;
+            send-now)   python -m website_report send ;;
+            collect)    python -m website_report collect ;;
+            *)          python -m website_report tick ;;
+          esac

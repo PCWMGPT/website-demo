@@ -3,7 +3,8 @@
   "trailingSlash": "auto",
   "routes": [
     { "route": "/", "rewrite": "/index.html" },
-    { "route": "/service-models.html", "redirect": "/services.html", "statusCode": 301 }
+    { "route": "/service-models.html", "redirect": "/services.html", "statusCode": 301 },
+    { "route": "/scripts/*", "statusCode": 404 }
   ],
   "responseOverrides": {
     "404": { "rewrite": "/404.html", "statusCode": 404 }
